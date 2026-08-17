@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://webboost-mq4zlt4lg.vercel.app/sitemap.xml
+Sitemap: https://webboost-one.vercel.app/sitemap.xml
