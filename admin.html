@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Toolora — Administration</title>
+<meta name="robots" content="noindex,nofollow">
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--text:#111827;--muted:#667085;--brand:#5b5cf0;--line:#e5e7eb;--danger:#b42318}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;background:var(--bg);color:var(--text)}
+.wrap{max-width:1050px;margin:auto;padding:24px 16px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.brand{font-size:24px;font-weight:900}.brand span{color:var(--brand)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px;box-shadow:0 4px 18px #00000008}
+h1,h2{margin-top:0}label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}input,select,textarea{width:100%;padding:11px 12px;border:1px solid #d0d5dd;border-radius:10px;font:inherit;background:#fff}textarea{min-height:100px;resize:vertical}
+button{border:0;border-radius:10px;padding:11px 14px;font-weight:800;cursor:pointer}.primary{background:var(--brand);color:white}.secondary{background:#eef0ff;color:#3730a3}.danger{background:#fee4e2;color:var(--danger)}.muted{color:var(--muted);font-size:14px;line-height:1.55}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+table{width:100%;border-collapse:collapse;margin-top:14px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--muted)}td{font-size:14px}
+.badge{display:inline-block;padding:4px 8px;border-radius:999px;background:#eef0ff;color:#3730a3;font-size:12px;font-weight:800}
+.hidden{display:none}.login{max-width:430px;margin:70px auto}.notice{padding:12px;border-radius:10px;background:#ecfdf3;color:#027a48;margin-top:12px;display:none}
+@media(max-width:700px){.grid{grid-template-columns:1fr}table,thead,tbody,tr,td,th{display:block}thead{display:none}td{border:0;padding:6px 0}tr{border-bottom:1px solid var(--line);padding:10px 0}}
+</style>
+</head>
+<body>
+<div id="login" class="wrap login">
+<div class="card">
+<div class="brand">Tool<span>ora</span></div>
+<h1>Administration</h1>
+<p class="muted">لوحة محلية لإدارة قائمة الأدوات. التغييرات تُحفظ في هذا المتصفح ويمكن تصديرها كملف JSON.</p>
+<label for="password">Mot de passe</label>
+<input id="password" type="password" autocomplete="current-password">
+<div class="actions"><button class="primary" onclick="login()">Entrer</button><a href="index.html"><button type="button" class="secondary">Retour</button></a></div>
+<p id="loginError" class="muted" style="color:#b42318"></p>
+</div>
+</div>
+
+<div id="app" class="wrap hidden">
+<div class="top">
+<div><div class="brand">Tool<span>ora</span> Admin</div><div class="muted"><span id="count">0</span> outils</div></div>
+<div class="actions"><a href="index.html"><button class="secondary">Voir le site</button></a><button class="secondary" onclick="logout()">Déconnexion</button></div>
+</div>
+
+<div class="card">
+<h2 id="formTitle">Ajouter un outil</h2>
+<div class="grid">
+<div><label>Nom de l'outil</label><input id="name" maxlength="80" placeholder="Ex. Convertisseur PDF"></div>
+<div><label>Catégorie</label><input id="category" maxlength="50" placeholder="Ex. PDF"></div>
+</div>
+<label>Description</label>
+<textarea id="description" maxlength="220" placeholder="Explique clairement ce que fait l'outil."></textarea>
+<div class="actions">
+<button class="primary" onclick="saveTool()">Enregistrer</button>
+<button class="secondary" onclick="resetForm()">Annuler</button>
+</div>
+<div id="notice" class="notice"></div>
+</div>
+
+<div class="card">
+<h2>Gestion</h2>
+<p class="muted">تقدر تعدل أو تحذف أي أداة. قبل أي تعديل، صدّر نسخة احتياطية من القائمة.</p>
+<div class="actions">
+<button class="secondary" onclick="exportTools()">Exporter JSON</button>
+<label style="display:inline-block;margin:0"><button class="secondary" type="button" onclick="document.getElementById('importFile').click()">Importer JSON</button></label>
+<input id="importFile" type="file" accept=".json,application/json" class="hidden" onchange="importTools(event)">
+<button class="danger" onclick="restoreOriginal()">استرجاع النسخة الأصلية</button>
+</div>
+<input id="filter" placeholder="🔎 Rechercher un outil..." oninput="renderTable()" style="margin-top:14px">
+<div style="overflow:auto"><table><thead><tr><th>Outil</th><th>Catégorie</th><th>Description</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+</div>
+
+<script>
+const ORIGINAL_TOOLS = [["CV → PDF","Emploi","Créer un CV professionnel et l’enregistrer en PDF"],["Lettre de motivation","Emploi","Générer une lettre de motivation personnalisée"],["Calculateur salaire","Finance","Estimer le salaire net à partir du brut"],["Recherche d'emploi","Emploi","Préparer une recherche d’emploi sur plusieurs plateformes"],["Créateur PDF","PDF","Créer un document imprimable et l’enregistrer en PDF"],["Calculatrice","Math","Calculs rapides"],["Pourcentage","Math","Pourcentages et réductions"],["Règle de trois","Math","Proportionnalité"],["Moyenne","Math","Moyenne d'une série"],["Somme","Math","Addition de nombres"],["Min / Max","Math","Minimum et maximum"],["Médiane","Math","Médiane d'une série"],["Puissance","Math","Puissances"],["Racine carrée","Math","Racines"],["TVA","Finance","HT, TVA et TTC"],["Marge","Finance","Marge commerciale"],["Remise","Finance","Prix après remise"],["Pourboire","Finance","Pourboire"],["Partage de facture","Finance","Partager une facture"],["Intérêt simple","Finance","Intérêt simple"],["Intérêt composé","Finance","Intérêt composé"],["ROI","Finance","Retour sur investissement"],["Épargne","Finance","Croissance d'une épargne"],["Salaire horaire","Finance","Conversion salaire horaire"],["Salaire annuel","Finance","Conversion salaire annuel"],["Jours travaillés","Finance","Estimation de jours travaillés"],["Calories","Santé","Calories d'activité"],["IMC","Santé","Indice de masse corporelle"],["Allure course","Sport","Allure moyenne"],["Vitesse","Sport","Vitesse, distance, durée"],["Distance","Sport","Distance"],["Temps de course","Sport","Temps de course"],["Compteur mots","Texte","Compter les mots"],["Compteur lignes","Texte","Compter les lignes"],["Majuscules","Texte","Passer en majuscules"],["Minuscules","Texte","Passer en minuscules"],["Casse titre","Texte","Casse titre"],["Nettoyeur espaces","Texte","Nettoyer les espaces"],["Dédupliquer","Texte","Supprimer les doublons"],["Inverser texte","Texte","Inverser un texte"],["Slug","Texte","Créer un slug"],["Compteur caractères","Texte","Compter les caractères"],["Emails","Texte","Extraire les emails"],["URLs","Texte","Extraire les URLs"],["JSON Formatter","Développeur","Formater et valider JSON"],["Base64 Encode","Développeur","Encoder Base64"],["Base64 Decode","Développeur","Décoder Base64"],["URL Encode","Développeur","Encoder une URL"],["URL Decode","Développeur","Décoder une URL"],["HTML Escape","Développeur","Échapper HTML"],["HTML Unescape","Développeur","Décoder HTML"],["Timestamp Unix","Développeur","Date vers Unix"],["UUID","Développeur","Générer UUID"],["Hash SHA-256","Développeur","Hash SHA-256"],["Regex Tester","Développeur","Tester Regex"],["Minify JSON","Développeur","Minifier JSON"],["Diff texte","Développeur","Comparer deux textes"],["Meta Title","SEO","Analyser titre SEO"],["Meta Description","SEO","Analyser description SEO"],["Compteur mots-clés","SEO","Fréquence d'un mot-clé"],["Slug SEO","SEO","Slug optimisé"],["Robots.txt","SEO","Créer robots.txt"],["Sitemap XML","SEO","Créer sitemap"],["Open Graph","SEO","Balises Open Graph"],["Canonical","SEO","Balise canonical"],["H1 Checker","SEO","Analyser les H1"],["Densité mot-clé","SEO","Densité d'un mot-clé"],["Temps de lecture","SEO","Estimer la lecture"],["Titre YouTube","SEO","Analyser un titre vidéo"],["Description YouTube","SEO","Analyser une description"],["Hashtags","SEO","Créer des hashtags"],["Alt Image","SEO","Créer un texte alt"],["QR Code","Général","QR code"],["Mot de passe","Sécurité","Mot de passe aléatoire"],["Code PIN","Sécurité","Code PIN"],["Phrase secrète","Sécurité","Phrase aléatoire"],["HEX → RGB","Couleurs","HEX vers RGB"],["RGB → HEX","Couleurs","RGB vers HEX"],["Contraste couleur","Couleurs","Contraste des couleurs"],["Palette","Couleurs","Palette de couleurs"],["Ratio image","Images","Ratio d'image"],["Taille image","Images","Proportions d'image"],["Poids image","Images","Estimation du poids"],["Compression image","Images","Estimation de compression"],["Différence dates","Date","Différence entre dates"],["Ajouter jours","Date","Ajouter des jours"],["Jour semaine","Date","Jour d'une date"],["Âge","Date","Calculer un âge"],["Compte à rebours","Date","Jours restants"],["Semaine ISO","Date","Numéro de semaine"],["Longueur","Conversion","Convertir longueurs"],["Poids","Conversion","Convertir masses"],["Température","Conversion","Celsius/Fahrenheit/Kelvin"],["Volume","Conversion","Convertir volumes"],["Vitesse","Conversion","km/h et mph"],["Données","Conversion","Octets, KB, MB, GB"],["Temps","Conversion","Secondes/minutes/heures"],["Angle","Conversion","Degrés/radians"],["Pression","Conversion","Unités de pression"],["Énergie","Conversion","Unités d'énergie"],["Surface","Conversion","Unités de surface"],["Devise manuel","Finance","Conversion avec taux"],["Lorem Ipsum","Général","Texte de remplissage"],["Générateur liste","Général","Créer une liste"],["Générateur CSV","Général","Créer du CSV"],["Séparateur","Général","Transformer une liste"],["Nombre aléatoire","Général","Nombre aléatoire"],["Chronomètre","Général","Chronométrer"],["Minuteur","Général","Minuteur"],["Compteur clics","Général","Compter les clics"],["Code aléatoire","Développeur","Code alphanumérique"],["Nom projet","Général","Nom de projet"],["Identifiant","Général","ID court"],["Nettoyeur CSV","Données","Nettoyer CSV"],["JSON → CSV","Données","JSON vers CSV"],["Stats texte","Données","Statistiques de texte"],["Taille texte","Données","Taille en octets"],["Occurrences","Données","Compter un terme"],["Date ISO","Développeur","Format ISO"],["Escape Regex","Développeur","Échapper Regex"],["HTML Starter","Développeur","Structure HTML"],["CSS Shadow","Développeur","Générer box-shadow"],["CSS Gradient","Développeur","Générer gradient"],["Border Radius","Développeur","Générer border-radius"],["Meta Tags","SEO","Balises meta"],["Favicon","SEO","Balise favicon"],["Twitter Card","SEO","Twitter Card"],["Schema FAQ","SEO","JSON-LD FAQ"],["Schema Article","SEO","JSON-LD Article"]];
+let tools = loadTools();
+let editIndex = -1;
+const $=id=>document.getElementById(id);
+
+function loadTools(){
+  try{const s=localStorage.getItem('toolora_tools');return s?JSON.parse(s):ORIGINAL_TOOLS.map(x=>[...x]);}
+  catch(e){return ORIGINAL_TOOLS.map(x=>[...x]);}
+}
+function saveStorage(){
+  try{localStorage.setItem('toolora_tools',JSON.stringify(tools));return true}
+  catch(e){alert('Impossible de sauvegarder : le stockage du navigateur est plein ou bloqué.');return false}
+}
+function login(){
+  if($('password').value==='Toolora2026'){
+    sessionStorage.setItem('toolora_admin','1'); showApp();
+  }else $('loginError').textContent='Mot de passe incorrect.';
+}
+function showApp(){
+  $('login').classList.add('hidden');$('app').classList.remove('hidden');renderTable();
+}
+function logout(){sessionStorage.removeItem('toolora_admin');location.reload()}
+function resetForm(){editIndex=-1;$('formTitle').textContent='Ajouter un outil';$('name').value='';$('category').value='';$('description').value=''}
+function saveTool(){
+  const n=$('name').value.trim(),c=$('category').value.trim(),d=$('description').value.trim();
+  if(!n||!c||!d){alert('Remplis les trois champs.');return}
+  const item=[n,c,d];
+  if(editIndex<0) tools.push(item); else tools[editIndex]=item;
+  saveStorage();resetForm();renderTable();showNotice('تم حفظ التغيير في هذا المتصفح.');
+}
+function editTool(i){editIndex=i;$('formTitle').textContent='Modifier un outil';$('name').value=tools[i][0];$('category').value=tools[i][1];$('description').value=tools[i][2];scrollTo({top:0,behavior:'smooth'})}
+function deleteTool(i){if(confirm('حذف '+tools[i][0]+' ؟')){tools.splice(i,1);saveStorage();renderTable()}}
+function renderTable(){
+  const q=$('filter').value.toLowerCase().trim();
+  const rows=tools.map((x,i)=>({x,i})).filter(o=>o.x.join(' ').toLowerCase().includes(q));
+  $('count').textContent=tools.length;
+  $('rows').innerHTML=rows.map(o=>`<tr><td><b>${esc(o.x[0])}</b></td><td><span class="badge">${esc(o.x[1])}</span></td><td>${esc(o.x[2])}</td><td><button class="secondary" onclick="editTool(${o.i})">تعديل</button> <button class="danger" onclick="deleteTool(${o.i})">حذف</button></td></tr>`).join('')||'<tr><td colspan="4">Aucun outil.</td></tr>';
+}
+function exportTools(){
+  const blob=new Blob([JSON.stringify(tools,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='toolora-tools.json';a.click();URL.revokeObjectURL(a.href);
+}
+function importTools(e){
+  const file=e.target.files[0];if(!file)return;
+  const r=new FileReader();
+  r.onload=()=>{try{const data=JSON.parse(r.result);if(!Array.isArray(data)||data.length>1000||!data.every(x=>Array.isArray(x)&&x.length===3&&String(x[0]).trim()&&String(x[1]).trim()&&String(x[2]).trim()))throw 0;tools=data.map(x=>[String(x[0]).trim().slice(0,120),String(x[1]).trim().slice(0,80),String(x[2]).trim().slice(0,500)]);saveStorage();renderTable();showNotice('تم استيراد الأدوات بنجاح.')}catch(err){alert('ملف JSON غير صالح.')}};
+  r.readAsText(file);e.target.value='';
+}
+function restoreOriginal(){if(confirm('استرجاع 129 أداة الأصلية؟')){tools=ORIGINAL_TOOLS.map(x=>[...x]);saveStorage();renderTable();resetForm()}}
+function showNotice(t){$('notice').textContent=t;$('notice').style.display='block';setTimeout(()=>$('notice').style.display='none',3000)}
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+if(sessionStorage.getItem('toolora_admin')==='1')showApp();
+</script>
+</body></html>
